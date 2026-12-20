@@ -112,16 +112,24 @@ document.getElementById("targetKcal")?.addEventListener("change", renderMeals);
 document.getElementById("targetP")?.addEventListener("change", renderMeals);
 generateDayPlan();
 
-/* 3. 升級版語意 RAG 教練 */
+/* 3. 升級版語意 RAG 教練（含課表知識＋明確 Groq 錯誤提示） */
 const chatLog = document.getElementById("chatLog");
 const kbDocs = [
   ...(D.muscles || []).flatMap(m => (m.exercises || []).map(e => ({ title: `${m.name}－${e.name}`, text: `${e.name} ${e.type} ${e.level} 組次${e.sets}。安全提醒：${e.safety}` }))),
-  ...(D.supplements || []).map(s => ({ title: `補劑－${s.name}`, text: `${s.name} 劑量：${s.dose}。${s.desc}` }))
+  ...(D.supplements || []).map(s => ({ title: `補劑－${s.name}`, text: `${s.name} 劑量：${s.dose}。${s.desc}` })),
+  { title: "訓練菜單－PPL（推／拉／腿）", text: "Push（推）：平板啞鈴臥推、上斜臥推、蝴蝶機夾胸、啞鈴肩推、側平舉、三頭下壓、過頭三頭伸展。Pull（拉）：滑輪下拉、坐姿划船、俯身划船、臉拉、二頭彎舉。Legs（腿）：背蹲舉或腿推、RDL、分腿蹲、核心棒式。每週建議 3–6 練，留足睡眠恢復。" },
+  { title: "訓練原則－漸進式超負荷", text: "增肌期可先穩定動作控制，再循序增加重量、次數或總訓練量，搭配每日每公斤體重 1.6–2.2g 蛋白質。" }
 ];
 const SYNONYMS = {
-  "胸": ["胸", "臥推", "夾胸", "chest"], "背": ["背", "划船", "下拉", "back"],
-  "腿": ["腿", "深蹲", "蹲舉", "硬舉", "rdl"], "肩": ["肩", "側平舉", "肩推", "臉拉"],
-  "肌酸": ["肌酸", "creatine", "atp"], "蛋白": ["蛋白", "乳清", "whey", "增肌"]
+  "胸": ["胸", "臥推", "夾胸", "chest"],
+  "背": ["背", "划船", "下拉", "back"],
+  "腿": ["腿", "深蹲", "蹲舉", "硬舉", "rdl"],
+  "肩": ["肩", "側平舉", "肩推", "臉拉"],
+  "手臂": ["手", "二頭", "三頭", "彎舉", "下壓"],
+  "核心": ["核心", "腹", "棒式", "死蟲", "抬腿"],
+  "肌酸": ["肌酸", "creatine", "atp"],
+  "蛋白": ["蛋白", "乳清", "whey", "增肌", "減脂"],
+  "菜單": ["菜單", "課表", "計畫", "計劃", "怎麼練", "ppl", "推拉腿", "訓練菜單", "訓練"]
 };
 function smartSearch(q) {
   const ql = q.toLowerCase();
@@ -142,31 +150,46 @@ function addMsg(txt, who = "ai") {
   el.className = `msg ${who}`; el.textContent = txt;
   chatLog.appendChild(el); chatLog.scrollTop = chatLog.scrollHeight;
 }
-addMsg("嗨！我是 FORGE FIT 升級版 AI 教練。試著問我：肌酸怎麼吃？臥推怎麼避免肩夾擠？想練背推薦什麼動作？");
+addMsg("嗨！我是 FORGE FIT 升級版 AI 教練。試著問我：訓練菜單、肌酸怎麼吃？臥推怎麼避免肩夾擠？想練背推薦什麼動作？");
 document.getElementById("chatForm")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   const inp = document.getElementById("chatInput");
   const q = inp.value.trim(); if (!q) return;
   addMsg(q, "user"); inp.value = "";
   const hits = smartSearch(q);
-  const key = document.getElementById("groqKey")?.value.trim();
+  const key = (document.getElementById("groqKey")?.value || "").trim();
   if (!key) {
-    if (!hits.length) return addMsg("知識庫目前沒找到直接符合的項目，你可以換個關鍵字（例如：胸、背、腿、肌酸、乳清）！");
+    if (!hits.length) return addMsg("知識庫目前沒找到直接符合的項目，你可以換個關鍵字（例如：訓練菜單、胸、背、腿、肌酸、乳清）！");
     addMsg("【本地智慧檢索結果】\n" + hits.map((h, i) => `${i + 1}. ${h.doc.title}\n   ${h.doc.text}`).join("\n\n"));
     return;
   }
   addMsg("生成中...", "ai");
   const pending = chatLog.lastElementChild;
   try {
-    const ctx = hits.map(h => `- ${h.doc.title}: ${h.doc.text}`).join("\n");
+    const ctx = hits.length
+      ? hits.map(h => `- ${h.doc.title}: ${h.doc.text}`).join("\n")
+      : "（知識庫無直接命中，請以科學化健身知識簡短回答）";
     const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Authorization": `Bearer ${key}` },
-      body: JSON.stringify({ model: "llama-3.3-70b-versatile", messages: [{ role: "system", content: `依據以下資料用繁體中文回答：\n${ctx}` }, { role: "user", content: q }] })
+      body: JSON.stringify({
+        model: "llama-3.3-70b-versatile",
+        messages: [
+          { role: "system", content: `你是 FORGE FIT 健身教練，請依據以下資料用繁體中文簡潔回答：\n${ctx}` },
+          { role: "user", content: q }
+        ]
+      })
     });
-    const j = await r.json();
-    pending.textContent = j.choices?.[0]?.message?.content || "API 回應異常，請檢查 Key。";
-  } catch { pending.textContent = "連線失敗，請改用本地檢索模式。"; }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      const errDetail = j?.error?.message || `HTTP ${r.status}`;
+      pending.textContent = `Groq API 錯誤：${errDetail}\n（請確認 Key 是否以 gsk_ 開頭且未過期；也可清空 Key 欄位改用本地檢索模式）`;
+      return;
+    }
+    pending.textContent = j.choices?.[0]?.message?.content || "API 回應格式異常，請稍後再試。";
+  } catch (err) {
+    pending.textContent = `連線失敗：${err.message || "網路錯誤"}，請改用本地檢索模式。`;
+  }
 });
 
 /* 4. 復古電腦課「知識敵機射擊」小遊戲（平衡節奏：約 1.5 分鐘壓迫感） */

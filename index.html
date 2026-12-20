@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FORGE FIT v2.3｜科學化健身與 AI 智慧助教</title>
+  <title>FORGE FIT v2.4｜科學化健身與 AI 智慧助教</title>
   <link rel="stylesheet" href="assets/style.css" />
 </head>
 <body>
   <header>
     <div class="nav">
-      <div class="brand"><span class="logo">FF</span><span>FORGE FIT v2.3</span></div>
+      <div class="brand"><span class="logo">FF</span><span>FORGE FIT v2.4</span></div>
       <nav>
         <a href="#muscles">肌群資料庫</a>
         <a href="#meals">今天吃什麼</a>
@@ -59,12 +59,12 @@
 
     <section id="coach">
       <h2>機器人健身教練（升級版語意 RAG）</h2>
-      <p class="sub">同義詞擴展檢索＋Groq API 雙模式</p>
+      <p class="sub">同義詞擴展檢索＋Groq API 雙模式（不填 Key 也可直接查課表、動作與補劑）</p>
       <div class="panel">
         <input id="groqKey" type="password" placeholder="選填：輸入 Groq API Key (gsk_...)" style="width:100%;margin-bottom:10px;" />
         <div id="chatLog" class="chat-log"></div>
         <form id="chatForm" class="row">
-          <input id="chatInput" type="text" placeholder="問我：肌酸怎麼吃？練背推薦什麼動作？" style="flex:1;" required />
+          <input id="chatInput" type="text" placeholder="問我：訓練菜單、肌酸怎麼吃、練背推薦什麼動作？" style="flex:1;" required />
           <button class="btn btn-primary" type="submit">送出</button>
         </form>
       </div>
@@ -106,7 +106,7 @@
     </section>
   </main>
 
-  <footer>FORGE FIT v2.3｜一般健身與飲食學習參考，不取代醫療或個別教練評估。</footer>
+  <footer>FORGE FIT v2.4｜一般健身與飲食學習參考，不取代醫療或個別教練評估。</footer>
   <script src="content/data.js"></script>
   <script src="assets/app.js"></script>
 </body>
