@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FORGE FIT v2.5｜科學化健身與 AI 智慧助教</title>
-  <link rel="stylesheet" href="assets/style.css?v=2.5" />
+  <title>FORGE FIT v2.7｜科學化健身與 AI 智慧助教</title>
+  <link rel="stylesheet" href="assets/style.css?v=2.7" />
 </head>
 <body>
   <header>
     <div class="nav">
-      <div class="brand"><span class="logo">FF</span><span>FORGE FIT v2.5</span></div>
+      <div class="brand"><span class="logo">FF</span><span>FORGE FIT v2.7</span></div>
       <nav>
         <a href="#muscles">肌群資料庫</a>
         <a href="#meals">今天吃什麼</a>
@@ -61,10 +61,20 @@
       <h2>機器人健身教練（升級版語意 RAG）</h2>
       <p class="sub">同義詞擴展檢索＋Groq API 雙模式（不填 Key 也可直接查課表、動作與補劑）</p>
       <div class="panel">
-        <input id="groqKey" type="password" placeholder="選填：輸入 Groq API Key (gsk_...)" style="width:100%;margin-bottom:10px;" />
+        <div class="row" style="margin-bottom:10px;align-items:center;">
+          <input id="groqKey" type="password" autocomplete="off" placeholder="選填：輸入 Groq API Key (gsk_...)" style="flex:1;min-width:220px;" />
+          <select id="groqModel" title="Groq 模型">
+            <option value="auto" selected>自動偵測可用模型</option>
+            <option value="llama-3.3-70b-versatile">llama-3.3-70b-versatile</option>
+            <option value="llama-3.1-8b-instant">llama-3.1-8b-instant</option>
+            <option value="gemma2-9b-it">gemma2-9b-it</option>
+          </select>
+          <button class="btn btn-ghost" id="refreshModelsBtn" type="button">偵測模型</button>
+          <button class="btn btn-ghost" id="clearKeyBtn" type="button">清除 Key</button>
+        </div>
         <div id="chatLog" class="chat-log"></div>
         <form id="chatForm" class="row">
-          <input id="chatInput" type="text" placeholder="問我：訓練菜單、肌酸怎麼吃、練背推薦什麼動作？" style="flex:1;" required />
+          <input id="chatInput" type="text" placeholder="問我：訓練菜單、肌酸怎麼吃、練背推薦什麼動作？" style="flex:1;" />
           <button class="btn btn-primary" type="submit">送出</button>
         </form>
       </div>
@@ -106,8 +116,8 @@
     </section>
   </main>
 
-  <footer>FORGE FIT v2.5｜一般健身與飲食學習參考，不取代醫療或個別教練評估。</footer>
-  <script src="content/data.js?v=2.5"></script>
-  <script src="assets/app.js?v=2.5"></script>
+  <footer>FORGE FIT v2.7｜一般健身與飲食學習參考，不取代醫療或個別教練評估。</footer>
+  <script src="content/data.js?v=2.7"></script>
+  <script src="assets/app.js?v=2.7"></script>
 </body>
 </html>

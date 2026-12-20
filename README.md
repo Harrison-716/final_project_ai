@@ -1,8 +1,6 @@
-# FORGE FIT v2.5｜科學化健身與 AI 智慧助教
+# FORGE FIT v2.7｜科學化健身與 AI 智慧助教
 
 中央大學 電機二B｜114501558 石又齊
 
-## v2.5 更新
-- 在 `index.html` 載入資源加上 `?v=2.5` 版本參數，徹底解決 GitHub Pages 瀏覽器快取到舊版 `assets/app.js` 的問題。
-- 內建 PPL（推／拉／腿）訓練菜單與漸進式超負荷本地檢索知識。
-- Groq API 錯誤訊息透明化：若 API 回應失敗，會直接顯示 HTTP 狀態碼與 `error.message`。
+## v2.7 更新
+- 修復 Groq API 模型失效錯誤（`llama-3.3-70b-versatile` 不存在或無權限）：新增模型選單、一鍵「偵測模型」呼叫 `/openai/v1/models`，並在 `auto` 模式下自動切換可用模型。

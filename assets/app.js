@@ -112,8 +112,69 @@ document.getElementById("targetKcal")?.addEventListener("change", renderMeals);
 document.getElementById("targetP")?.addEventListener("change", renderMeals);
 generateDayPlan();
 
-/* 3. 升級版語意 RAG 教練（含課表知識＋明確 Groq 錯誤提示） */
+/* 3. 升級版語意 RAG 教練（v2.7：自動偵測 Groq 可用模型＋失敗自動切換） */
+const BUILD_TAG = "v2.7-model-fix";
 const chatLog = document.getElementById("chatLog");
+const groqKeyInput = document.getElementById("groqKey");
+const groqModelSelect = document.getElementById("groqModel");
+
+let cachedGroqModels = null;
+let cachedKeyForModels = "";
+
+async function fetchAvailableGroqModels(key, force = false) {
+  if (!key) return [];
+  if (!force && cachedGroqModels && cachedKeyForModels === key) {
+    return cachedGroqModels;
+  }
+  const r = await fetch("https://api.groq.com/openai/v1/models", {
+    headers: { "Authorization": `Bearer ${key}` }
+  });
+  if (!r.ok) return [];
+  const j = await r.json().catch(() => ({}));
+  const ids = (j.data || [])
+    .map(m => m.id)
+    .filter(id => id && !/whisper|guard|tts|audio|embedding|safeguard/i.test(id));
+  cachedGroqModels = ids;
+  cachedKeyForModels = key;
+  return ids;
+}
+
+async function populateModelSelect(key, force = false) {
+  if (!groqModelSelect || !key) return;
+  const ids = await fetchAvailableGroqModels(key, force);
+  if (!ids.length) return;
+  const current = groqModelSelect.value;
+  const preferred = ids.filter(id => /llama|qwen|deepseek|gemma|mixtral/i.test(id));
+  const list = preferred.length ? preferred : ids;
+  groqModelSelect.innerHTML = [
+    `<option value="auto">自動偵測 (${list[0]})</option>`,
+    ...list.slice(0, 20).map(id => `<option value="${id}">${id}</option>`)
+  ].join("");
+  if ([...groqModelSelect.options].some(o => o.value === current)) {
+    groqModelSelect.value = current;
+  }
+}
+
+document.getElementById("refreshModelsBtn")?.addEventListener("click", async () => {
+  const key = (groqKeyInput?.value || "").trim();
+  if (!key) return addMsg("請先輸入 Groq API Key 再偵測模型。");
+  addMsg("正在查詢帳號可用的 Groq 模型...", "ai");
+  const ids = await fetchAvailableGroqModels(key, true);
+  if (!ids.length) {
+    addMsg("無法取得模型清單，請確認 Key 是否有效。");
+    return;
+  }
+  await populateModelSelect(key, true);
+  addMsg(`已偵測到 ${ids.length} 個可用模型，前幾個為：${ids.slice(0, 6).join(", ")}`);
+});
+
+document.getElementById("clearKeyBtn")?.addEventListener("click", () => {
+  if (groqKeyInput) groqKeyInput.value = "";
+  cachedGroqModels = null;
+  cachedKeyForModels = "";
+  addMsg("已清除 API Key，目前為本地智慧檢索模式。");
+});
+
 const kbDocs = [
   ...(D.muscles || []).flatMap(m => (m.exercises || []).map(e => ({ title: `${m.name}－${e.name}`, text: `${e.name} ${e.type} ${e.level} 組次${e.sets}。安全提醒：${e.safety}` }))),
   ...(D.supplements || []).map(s => ({ title: `補劑－${s.name}`, text: `${s.name} 劑量：${s.dose}。${s.desc}` })),
@@ -150,45 +211,87 @@ function addMsg(txt, who = "ai") {
   el.className = `msg ${who}`; el.textContent = txt;
   chatLog.appendChild(el); chatLog.scrollTop = chatLog.scrollHeight;
 }
-addMsg("嗨！我是 FORGE FIT 升級版 AI 教練。試著問我：訓練菜單、肌酸怎麼吃？臥推怎麼避免肩夾擠？想練背推薦什麼動作？");
+addMsg(`[${BUILD_TAG}] 嗨！我是 FORGE FIT AI 教練。不填 Key 可直接查「訓練菜單／肌酸／練背」；填 Key 會自動偵測可用的 Groq 模型。`);
+
 document.getElementById("chatForm")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   const inp = document.getElementById("chatInput");
-  const q = inp.value.trim(); if (!q) return;
-  addMsg(q, "user"); inp.value = "";
+  const q = (inp?.value || "").trim();
+  if (!q) { addMsg("請先輸入問題再送出。"); return; }
+  addMsg(q, "user");
+  inp.value = "";
+
   const hits = smartSearch(q);
-  const key = (document.getElementById("groqKey")?.value || "").trim();
+  const key = (groqKeyInput?.value || "").trim();
+
   if (!key) {
     if (!hits.length) return addMsg("知識庫目前沒找到直接符合的項目，你可以換個關鍵字（例如：訓練菜單、胸、背、腿、肌酸、乳清）！");
     addMsg("【本地智慧檢索結果】\n" + hits.map((h, i) => `${i + 1}. ${h.doc.title}\n   ${h.doc.text}`).join("\n\n"));
     return;
   }
-  addMsg("生成中...", "ai");
+
+  addMsg("呼叫 Groq API 中...", "ai");
   const pending = chatLog.lastElementChild;
+
   try {
     const ctx = hits.length
       ? hits.map(h => `- ${h.doc.title}: ${h.doc.text}`).join("\n")
       : "（知識庫無直接命中，請以科學化健身知識簡短回答）";
-    const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${key}` },
-      body: JSON.stringify({
-        model: "llama-3.3-70b-versatile",
-        messages: [
-          { role: "system", content: `你是 FORGE FIT 健身教練，請依據以下資料用繁體中文簡潔回答：\n${ctx}` },
-          { role: "user", content: q }
-        ]
-      })
-    });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) {
-      const errDetail = j?.error?.message || `HTTP ${r.status}`;
-      pending.textContent = `Groq API 錯誤：${errDetail}\n（請確認 Key 是否以 gsk_ 開頭且未過期；也可清空 Key 欄位改用本地檢索模式）`;
-      return;
+
+    const selectedModel = groqModelSelect?.value || "auto";
+    let candidates = [];
+    if (selectedModel !== "auto") {
+      candidates = [selectedModel];
+    } else {
+      const liveIds = await fetchAvailableGroqModels(key);
+      if (liveIds.length) await populateModelSelect(key);
+      candidates = [
+        ...liveIds.filter(id => /llama-3\.3|llama-3\.1|qwen|gemma/i.test(id)),
+        ...liveIds,
+        "llama-3.1-8b-instant",
+        "llama-3.3-70b-versatile"
+      ];
+      candidates = [...new Set(candidates)];
     }
-    pending.textContent = j.choices?.[0]?.message?.content || "API 回應格式異常，請稍後再試。";
+
+    let lastErr = "";
+    for (const model of candidates) {
+      const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${key}`
+        },
+        body: JSON.stringify({
+          model,
+          messages: [
+            { role: "system", content: `你是 FORGE FIT 健身教練，請依據以下資料用繁體中文簡潔回答：\n${ctx}` },
+            { role: "user", content: q }
+          ]
+        })
+      });
+      const text = await r.text();
+      let j = {};
+      try { j = JSON.parse(text); } catch {}
+
+      if (r.ok) {
+        const reply = j.choices?.[0]?.message?.content;
+        if (reply) {
+          pending.textContent = `${reply}\n\n（模型：${model}）`;
+          return;
+        }
+      }
+
+      const errMsg = j?.error?.message || text.slice(0, 200) || `HTTP ${r.status}`;
+      lastErr = `[${model}] HTTP ${r.status}：${errMsg}`;
+      if (!/does not exist|decommissioned|no access/i.test(errMsg)) {
+        break;
+      }
+    }
+
+    pending.textContent = `Groq API 錯誤：${lastErr}\n（可點上方「偵測模型」改選帳號可用模型，或清空 Key 改用本地檢索）`;
   } catch (err) {
-    pending.textContent = `連線失敗：${err.message || "網路錯誤"}，請改用本地檢索模式。`;
+    pending.textContent = `連線失敗：${err?.message || err}，請改用本地檢索模式。`;
   }
 });
 
