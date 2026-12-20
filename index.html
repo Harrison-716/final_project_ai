@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FORGE FIT v2.0｜科學化健身與 AI 智慧助教</title>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+  <header>
+    <div class="nav">
+      <div class="brand"><span class="logo">FF</span><span>FORGE FIT v2.0</span></div>
+      <nav>
+        <a href="#muscles">肌群資料庫</a>
+        <a href="#meals">今天吃什麼</a>
+        <a href="#coach">AI 教練</a>
+        <a href="#game">雙模式遊戲</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div>
+        <span class="badge">中央 114501558 電機二B 石又齊｜期末專案升級版</span>
+        <h1>科學化訓練與 <span>AI 互動健身指南</span></h1>
+        <p>延續 FORGE FIT 的資料與介面分離架構，新增「健身版今天吃什麼」隨機三餐生成器、語意檢索 AI 教練，以及雙模式互動知識小遊戲。</p>
+        <div class="row">
+          <a class="btn btn-primary" href="#meals">🎲 生成今日三餐</a>
+          <a class="btn btn-ghost" href="#game">🎮 玩互動遊戲</a>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>補劑與關鍵知識速覽</h3>
+        <div id="suppGrid" class="grid" style="margin-top:12px;"></div>
+      </div>
+    </section>
+
+    <section id="muscles">
+      <h2>六大肌群訓練資料庫</h2>
+      <p class="sub">共 24 個動作，資料統一管理於 <code>content/data.js</code></p>
+      <div id="muscleChips" class="chips"></div>
+      <div id="muscleGrid" class="grid"></div>
+    </section>
+
+    <section id="meals">
+      <h2>今天吃什麼？（健身版隨機三餐生成器）</h2>
+      <p class="sub">一鍵抽選早／午／晚＋練後點心，自動加總熱量與營養素，不滿意可單餐重抽</p>
+      <div class="panel">
+        <div class="row" style="align-items:flex-end;">
+          <label class="muted">目標熱量 (kcal)<br/><input id="targetKcal" type="number" value="2300" style="width:140px;" /></label>
+          <label class="muted">目標蛋白 (g)<br/><input id="targetP" type="number" value="130" style="width:140px;" /></label>
+          <button class="btn btn-primary" id="genMealBtn" type="button">🎲 全部隨機重抽</button>
+        </div>
+        <div id="mealGrid" class="meal-grid"></div>
+        <div id="mealSummary"></div>
+      </div>
+    </section>
+
+    <section id="coach">
+      <h2>機器人健身教練（升級版語意 RAG）</h2>
+      <p class="sub">修正關鍵字搜尋限制，加入同義詞擴展檢索；可選填 Groq API Key 啟用即時 LLM</p>
+      <div class="panel">
+        <input id="groqKey" type="password" placeholder="選填：輸入 Groq API Key (gsk_...)" style="width:100%;margin-bottom:10px;" />
+        <div id="chatLog" class="chat-log"></div>
+        <form id="chatForm" class="row">
+          <input id="chatInput" type="text" placeholder="問我：肌酸怎麼吃？練背推薦什麼動作？" style="flex:1;" required />
+          <button class="btn btn-primary" type="submit">送出</button>
+        </form>
+      </div>
+    </section>
+
+    <section id="game">
+      <h2>雙模式互動健身小遊戲</h2>
+      <p class="sub">可切換「迷思快問快答」與「熱量／蛋白對決」，支援 Combo 倍率與粒子特效</p>
+      <div class="game-box">
+        <canvas id="fxCanvas"></canvas>
+        <div class="game-content">
+          <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:14px;">
+            <div class="row">
+              <button class="chip active" id="modeMyth" type="button">迷思快答</button>
+              <button class="chip" id="modeCompare" type="button">熱量／蛋白對決</button>
+            </div>
+            <strong id="gHud" style="color:var(--accent);">分數：0｜Combo x1</strong>
+          </div>
+          <h3 id="gQ" style="font-size:1.25rem;"></h3>
+          <div id="gOpts" class="opts"></div>
+          <div id="gFb" style="margin-top:12px;font-weight:700;color:var(--accent-2);min-height:24px;"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>FORGE FIT v2.0｜一般健身與飲食學習參考，不取代醫療或個別教練評估。</footer>
+  <script src="content/data.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>
