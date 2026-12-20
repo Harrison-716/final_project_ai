@@ -1,14 +1,8 @@
-# FORGE FIT v2.0｜科學化健身與 AI 智慧助教
+# FORGE FIT v2.1｜科學化健身與 AI 智慧助教
 
 中央大學 電機二B｜114501558 石又齊
 
-## 專案結構
-- `index.html`：主頁面與導覽結構
-- `assets/style.css`：深色運動編輯風樣式
-- `assets/app.js`：肌群渲染、隨機三餐生成器、語意同義詞 RAG 教練、雙模式小遊戲
-- `content/data.js`：六大肌群動作、補劑、三餐池、遊戲題庫
-- `AGENTS.md`：AI 協作開發規範
-
-## 上傳 GitHub 與開啟 GitHub Pages
-1. 將資料夾內所有檔案上傳至 Repository 根目錄（或覆蓋既有檔案）。
-2. 在 GitHub **Settings → Pages** 選擇 `Deploy from a branch`（`main` / `/ (root)`）。
+## 新增亮點
+- **健身戰機射擊（知識敵機 Arcade）**：復古電腦課射擊玩法，每波敵機印有健身知識選項，支援積分、Combo 倍率、裝甲血量、最高分紀錄（`localStorage`）、鍵盤／滑鼠／手機觸控操作。
+- **今天吃什麼（健身版隨機三餐生成器）**：一鍵抽早／午／晚＋點心，可單餐重抽並自動算熱量與營養素。
+- **升級版語意 RAG 教練**：同義詞擴展檢索＋Groq API 雙模式。

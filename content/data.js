@@ -92,17 +92,56 @@ window.FORGE_DATA = {
       { name: "全麥花生醬吐司 1 片", kcal: 220, p: 9, c: 24, f: 10 }
     ]
   },
-  quizMyth: [
-    { q: "流汗越多代表燃脂越有效，所以穿暴汗服減脂最快。", ans: false, exp: "流汗主要是散熱與排水，體重下降大多是水分，並非脂肪燃燒。" },
-    { q: "平板臥推時手肘適度內收（約 45–60 度）較能保護肩關節。", ans: true, exp: "過度外展接近 90 度會增加肩峰夾擠風險。" },
-    { q: "想練出馬甲線或局部瘦肚，每天狂做 200 下仰臥起坐最有效。", ans: false, exp: "脂肪無法局部燃燒，必須靠整體熱量赤字搭配肌力訓練。" },
-    { q: "肌酸一水合物建議每天固定吃 3–5g，包含沒有訓練的休息日。", ans: true, exp: "肌酸靠長期維持體內飽和度發揮效果，而非只靠當次訓練。" },
-    { name: "q", q: "練完 30 分鐘內沒喝乳清蛋白，肌肉就完全不會長了。", ans: false, exp: "合成窗口比想像中長，整日總蛋白與熱量達標更關鍵。" }
-  ],
-  comparePairs: [
-    { a: { name: "舒肥雞胸 100g", kcal: 110, p: 24 }, b: { name: "酥炸雞排 100g", kcal: 265, p: 18 }, metric: "protein", q: "每 100g 誰的【蛋白質】更高？" },
-    { a: { name: "地瓜 100g", kcal: 110, p: 1.5 }, b: { name: "白飯 100g", kcal: 130, p: 2.6 }, metric: "lowKcal", q: "每 100g 誰的【熱量】更低？" },
-    { a: { name: "毛豆 100g", kcal: 120, p: 11 }, b: { name: "香蕉 100g", kcal: 89, p: 1.1 }, metric: "protein", q: "每 100g 誰的【蛋白質】更高？" },
-    { a: { name: "希臘優格 100g", kcal: 97, p: 10 }, b: { name: "含糖布丁 100g", kcal: 135, p: 2.5 }, metric: "protein", q: "每 100g 誰的【蛋白質】更高？" }
+  shooterWaves: [
+    {
+      q: "Q1. 肌酸一水合物最常見的日常維持劑量是？",
+      options: [
+        { text: "3–5 g/天", correct: true },
+        { text: "20 g/天", correct: false },
+        { text: "只練腿吃", correct: false },
+        { text: "0.1 g/天", correct: false }
+      ],
+      explain: "ISSN 建議每日 3–5g 維持肌酸飽和，不須天天爆量。"
+    },
+    {
+      q: "Q2. 平板臥推時，手肘角度通常建議控制在？",
+      options: [
+        { text: "45–60°", correct: true },
+        { text: "95° 外展", correct: false },
+        { text: "完全貼死", correct: false },
+        { text: "越高越好", correct: false }
+      ],
+      explain: "適度內收可兼顧胸肌張力與肩峰空間。"
+    },
+    {
+      q: "Q3. 增肌期每日蛋白質常見參考範圍是？",
+      options: [
+        { text: "1.6–2.2 g/kg", correct: true },
+        { text: "0.4 g/kg", correct: false },
+        { text: "5.0 g/kg", correct: false },
+        { text: "不用算", correct: false }
+      ],
+      explain: "1.6–2.2 g/kg/day 已接近肌蛋白合成效益上限。"
+    },
+    {
+      q: "Q4. 以下哪一項屬於「健身迷思」？",
+      options: [
+        { text: "穿暴汗服瘦脂", correct: true },
+        { text: "漸進式超負荷", correct: false },
+        { text: "充足睡眠恢復", correct: false },
+        { text: "複合動作打底", correct: false }
+      ],
+      explain: "流汗主要是排水散熱，無法局部燃燒脂肪。"
+    },
+    {
+      q: "Q5. 哪種器材最適合做穩定、均勻張力的孤立收尾？",
+      options: [
+        { text: "滑輪 Cable 機", correct: true },
+        { text: "彈力帶亂甩", correct: false },
+        { text: "單腳跳繩", correct: false },
+        { text: "硬拉借力", correct: false }
+      ],
+      explain: "滑輪機在特定角度能提供較均勻的阻力。"
+    }
   ]
 };
