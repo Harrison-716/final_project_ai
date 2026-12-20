@@ -43,7 +43,7 @@ h1 span { background: linear-gradient(90deg, var(--accent), var(--accent-2)); -w
 .btn-ghost:hover { border-color: var(--accent-2); }
 
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
-section { padding: 48px 0; }
+section { padding: 48px 0; scroll-margin-top: 76px; }
 h2 { font-size: 1.65rem; font-weight: 850; margin-bottom: 6px; }
 .sub { color: var(--muted); font-size: 0.92rem; margin-bottom: 18px; }
 

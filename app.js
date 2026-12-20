@@ -716,7 +716,7 @@ function calculatePersonalPlan() {
   const proteinG = Math.round(weight * proteinPerKg);
   const fatG = Math.round((targetKcal * fatRatio) / 9);
   const carbG = Math.max(60, Math.round((targetKcal - proteinG * 4 - fatG * 9) / 4));
-  const bmi = (weight / ((height / 100) ** 2)).toFixed(1);
+  const bmi = (weight / Math.pow(height / 100, 2)).toFixed(1);
 
   const tpl = WEEKLY_TEMPLATES[goal];
   const waterL = ((weight * tpl.waterPerKg) / 1000).toFixed(1);
@@ -779,11 +779,28 @@ function calculatePersonalPlan() {
   `;
 }
 
-document.getElementById("plannerForm")?.addEventListener("submit", (e) => {
-  e.preventDefault();
-  calculatePersonalPlan();
-  const t = document.getElementById("plannerToast");
-  if (t) t.textContent = "✅ 已根據你的數值更新一週課表與營養建議！";
+const plannerFormEl = document.getElementById("plannerForm");
+if (plannerFormEl) {
+  plannerFormEl.addEventListener("submit", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      calculatePersonalPlan();
+      const t = document.getElementById("plannerToast");
+      if (t) t.textContent = "✅ 已根據你的數值更新一週課表與營養建議！";
+      const resEl = document.getElementById("plannerResult");
+      if (resEl) {
+        resEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    } catch (err) {
+      console.error("planner error:", err);
+      const out = document.getElementById("plannerResult");
+      if (out) out.innerHTML = `<div class="info-box"><h3>計算發生錯誤</h3><p>${err?.message || err}</p></div>`;
+    }
+  });
+}
+document.getElementById("generatePlanBtn")?.addEventListener("click", () => {
+  plannerFormEl?.requestSubmit ? plannerFormEl.requestSubmit() : calculatePersonalPlan();
 });
 
 document.getElementById("syncMealTargetBtn")?.addEventListener("click", () => {
