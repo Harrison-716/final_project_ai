@@ -100,7 +100,7 @@ input, select { padding: 10px 12px; border-radius: 10px; background: var(--bg); 
   position: relative; width: 100%; border-radius: 16px; overflow: hidden;
   border: 1px solid rgba(148,163,184,0.22); background: #04070d;
 }
-#shooterCanvas { width: 100%; height: auto; display: block; cursor: crosshair; }
+#shooterCanvas { width: 100%; height: auto; aspect-ratio: 960 / 520; display: block; cursor: crosshair; }
 .shooter-toast {
   margin-top: 10px; font-size: 0.88rem; color: var(--accent); font-weight: 700; min-height: 22px;
 }
