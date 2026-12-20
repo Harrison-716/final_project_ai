@@ -112,8 +112,69 @@ document.getElementById("targetKcal")?.addEventListener("change", renderMeals);
 document.getElementById("targetP")?.addEventListener("change", renderMeals);
 generateDayPlan();
 
-/* 3. 升級版語意 RAG 教練（含課表知識＋明確 Groq 錯誤提示） */
+/* 3. 升級版語意 RAG 教練（v2.7：自動偵測 Groq 可用模型＋失敗自動切換） */
+const BUILD_TAG = "v2.8-final";
 const chatLog = document.getElementById("chatLog");
+const groqKeyInput = document.getElementById("groqKey");
+const groqModelSelect = document.getElementById("groqModel");
+
+let cachedGroqModels = null;
+let cachedKeyForModels = "";
+
+async function fetchAvailableGroqModels(key, force = false) {
+  if (!key) return [];
+  if (!force && cachedGroqModels && cachedKeyForModels === key) {
+    return cachedGroqModels;
+  }
+  const r = await fetch("https://api.groq.com/openai/v1/models", {
+    headers: { "Authorization": `Bearer ${key}` }
+  });
+  if (!r.ok) return [];
+  const j = await r.json().catch(() => ({}));
+  const ids = (j.data || [])
+    .map(m => m.id)
+    .filter(id => id && !/whisper|guard|tts|audio|embedding|safeguard/i.test(id));
+  cachedGroqModels = ids;
+  cachedKeyForModels = key;
+  return ids;
+}
+
+async function populateModelSelect(key, force = false) {
+  if (!groqModelSelect || !key) return;
+  const ids = await fetchAvailableGroqModels(key, force);
+  if (!ids.length) return;
+  const current = groqModelSelect.value;
+  const preferred = ids.filter(id => /llama|qwen|deepseek|gemma|mixtral/i.test(id));
+  const list = preferred.length ? preferred : ids;
+  groqModelSelect.innerHTML = [
+    `<option value="auto">自動偵測 (${list[0]})</option>`,
+    ...list.slice(0, 20).map(id => `<option value="${id}">${id}</option>`)
+  ].join("");
+  if ([...groqModelSelect.options].some(o => o.value === current)) {
+    groqModelSelect.value = current;
+  }
+}
+
+document.getElementById("refreshModelsBtn")?.addEventListener("click", async () => {
+  const key = (groqKeyInput?.value || "").trim();
+  if (!key) return addMsg("請先輸入 Groq API Key 再偵測模型。");
+  addMsg("正在查詢帳號可用的 Groq 模型...", "ai");
+  const ids = await fetchAvailableGroqModels(key, true);
+  if (!ids.length) {
+    addMsg("無法取得模型清單，請確認 Key 是否有效。");
+    return;
+  }
+  await populateModelSelect(key, true);
+  addMsg(`已偵測到 ${ids.length} 個可用模型，前幾個為：${ids.slice(0, 6).join(", ")}`);
+});
+
+document.getElementById("clearKeyBtn")?.addEventListener("click", () => {
+  if (groqKeyInput) groqKeyInput.value = "";
+  cachedGroqModels = null;
+  cachedKeyForModels = "";
+  addMsg("已清除 API Key，目前為本地智慧檢索模式。");
+});
+
 const kbDocs = [
   ...(D.muscles || []).flatMap(m => (m.exercises || []).map(e => ({ title: `${m.name}－${e.name}`, text: `${e.name} ${e.type} ${e.level} 組次${e.sets}。安全提醒：${e.safety}` }))),
   ...(D.supplements || []).map(s => ({ title: `補劑－${s.name}`, text: `${s.name} 劑量：${s.dose}。${s.desc}` })),
@@ -150,45 +211,87 @@ function addMsg(txt, who = "ai") {
   el.className = `msg ${who}`; el.textContent = txt;
   chatLog.appendChild(el); chatLog.scrollTop = chatLog.scrollHeight;
 }
-addMsg("嗨！我是 FORGE FIT 升級版 AI 教練。試著問我：訓練菜單、肌酸怎麼吃？臥推怎麼避免肩夾擠？想練背推薦什麼動作？");
+addMsg(`[${BUILD_TAG}] 嗨！我是 FORGE FIT AI 教練。不填 Key 可直接查「訓練菜單／肌酸／練背」；填 Key 會自動偵測可用的 Groq 模型。`);
+
 document.getElementById("chatForm")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   const inp = document.getElementById("chatInput");
-  const q = inp.value.trim(); if (!q) return;
-  addMsg(q, "user"); inp.value = "";
+  const q = (inp?.value || "").trim();
+  if (!q) { addMsg("請先輸入問題再送出。"); return; }
+  addMsg(q, "user");
+  inp.value = "";
+
   const hits = smartSearch(q);
-  const key = (document.getElementById("groqKey")?.value || "").trim();
+  const key = (groqKeyInput?.value || "").trim();
+
   if (!key) {
     if (!hits.length) return addMsg("知識庫目前沒找到直接符合的項目，你可以換個關鍵字（例如：訓練菜單、胸、背、腿、肌酸、乳清）！");
     addMsg("【本地智慧檢索結果】\n" + hits.map((h, i) => `${i + 1}. ${h.doc.title}\n   ${h.doc.text}`).join("\n\n"));
     return;
   }
-  addMsg("生成中...", "ai");
+
+  addMsg("呼叫 Groq API 中...", "ai");
   const pending = chatLog.lastElementChild;
+
   try {
     const ctx = hits.length
       ? hits.map(h => `- ${h.doc.title}: ${h.doc.text}`).join("\n")
       : "（知識庫無直接命中，請以科學化健身知識簡短回答）";
-    const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${key}` },
-      body: JSON.stringify({
-        model: "llama-3.3-70b-versatile",
-        messages: [
-          { role: "system", content: `你是 FORGE FIT 健身教練，請依據以下資料用繁體中文簡潔回答：\n${ctx}` },
-          { role: "user", content: q }
-        ]
-      })
-    });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) {
-      const errDetail = j?.error?.message || `HTTP ${r.status}`;
-      pending.textContent = `Groq API 錯誤：${errDetail}\n（請確認 Key 是否以 gsk_ 開頭且未過期；也可清空 Key 欄位改用本地檢索模式）`;
-      return;
+
+    const selectedModel = groqModelSelect?.value || "auto";
+    let candidates = [];
+    if (selectedModel !== "auto") {
+      candidates = [selectedModel];
+    } else {
+      const liveIds = await fetchAvailableGroqModels(key);
+      if (liveIds.length) await populateModelSelect(key);
+      candidates = [
+        ...liveIds.filter(id => /llama-3\.3|llama-3\.1|qwen|gemma/i.test(id)),
+        ...liveIds,
+        "llama-3.1-8b-instant",
+        "llama-3.3-70b-versatile"
+      ];
+      candidates = [...new Set(candidates)];
     }
-    pending.textContent = j.choices?.[0]?.message?.content || "API 回應格式異常，請稍後再試。";
+
+    let lastErr = "";
+    for (const model of candidates) {
+      const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${key}`
+        },
+        body: JSON.stringify({
+          model,
+          messages: [
+            { role: "system", content: `你是 FORGE FIT 健身教練，請依據以下資料用繁體中文簡潔回答：\n${ctx}` },
+            { role: "user", content: q }
+          ]
+        })
+      });
+      const text = await r.text();
+      let j = {};
+      try { j = JSON.parse(text); } catch {}
+
+      if (r.ok) {
+        const reply = j.choices?.[0]?.message?.content;
+        if (reply) {
+          pending.textContent = `${reply}\n\n（模型：${model}）`;
+          return;
+        }
+      }
+
+      const errMsg = j?.error?.message || text.slice(0, 200) || `HTTP ${r.status}`;
+      lastErr = `[${model}] HTTP ${r.status}：${errMsg}`;
+      if (!/does not exist|decommissioned|no access/i.test(errMsg)) {
+        break;
+      }
+    }
+
+    pending.textContent = `Groq API 錯誤：${lastErr}\n（可點上方「偵測模型」改選帳號可用模型，或清空 Key 改用本地檢索）`;
   } catch (err) {
-    pending.textContent = `連線失敗：${err.message || "網路錯誤"}，請改用本地檢索模式。`;
+    pending.textContent = `連線失敗：${err?.message || err}，請改用本地檢索模式。`;
   }
 });
 
@@ -510,3 +613,190 @@ const btnFire = document.getElementById("btnFire");
 if (btnLeft) { btnLeft.onpointerdown = () => gameState.keys.left = true; btnLeft.onpointerup = btnLeft.onpointerleave = () => gameState.keys.left = false; }
 if (btnRight) { btnRight.onpointerdown = () => gameState.keys.right = true; btnRight.onpointerup = btnRight.onpointerleave = () => gameState.keys.right = false; }
 if (btnFire) { btnFire.onclick = () => { if (!gameState.running) startShooter(); else fireBullet(); }; }
+
+
+/* 0. v2.8 個人化一週訓練與營養規劃器 */
+let lastCalculatedPlan = null;
+
+const WEEKLY_TEMPLATES = {
+  bulk: {
+    label: "增肌取向（PPL 推拉腿＋漸進式超負荷）",
+    sleep: "7.5–9 小時／晚",
+    sleepTip: "重訓後深層睡眠有助於肌肉修復與生長激素分泌，建議固定就寢時間。",
+    waterPerKg: 38,
+    supp: (w) => [
+      `乳清蛋白 (Whey)：每日缺口補 1 匙（約 25–30g 蛋白），練後或早餐搭配皆可。`,
+      `肌酸一水合物 (Creatine)：每日固定 3–5g（體重 ${w}kg 維持飽和即可），記得多喝水。`,
+      `咖啡因（選配）：練前 30–60 分鐘 ${Math.round(w * 2.5)}–${Math.round(w * 4)}mg（約 1–2 杯美式），傍晚後避免影響睡眠。`,
+      `綜合維他命／魚油（選配）：隨餐補充協助微營養素與發炎平衡。`
+    ],
+    days: [
+      { day: "週一｜Push（推）", focus: "胸・肩・三頭", items: ["槓鈴／啞鈴平板臥推 4×6–10", "上斜啞鈴臥推 3×8–12", "蝴蝶機夾胸 3×12–15", "啞鈴坐姿肩推 3×8–12", "啞鈴側平舉 4×12–15", "繩索三頭下壓 3×10–15"] },
+      { day: "週二｜Pull（拉）", focus: "背・後三角・二頭", items: ["滑輪寬握下拉 4×8–12", "坐姿划船 4×10–12", "單臂啞鈴划船 3×10–12／邊", "繩索臉拉 3×12–15", "啞鈴交替彎舉 3×10–12", "上斜啞鈴彎舉 3×10–12"] },
+      { day: "週三｜Legs（腿＋核心）", focus: "股四頭・後側鏈・核心", items: ["槓鈴背蹲舉／腿推 4×6–10", "羅馬尼亞硬舉 (RDL) 3×8–12", "保加利亞分腿蹲 3×8–12／邊", "棒式 (Plank) 3×45–60 秒", "死蟲式 3×10／邊"] },
+      { day: "週四｜主動恢復日", focus: "伸展・低強度活動", rest: true, items: ["快走 20–30 分鐘或輕鬆騎飛輪", "胸／髖屈肌／胸椎活動度伸展 15 分鐘", "補齊當日蛋白質與水分"] },
+      { day: "週五｜Upper（上肢強化）", focus: "胸背容量・肩臂", items: ["上斜啞鈴臥推 4×8–12", "槓鈴俯身划船 4×6–10", "雙槓臂屈伸（偏胸）3×8–12", "反向蝴蝶機飛鳥 3×12–15", "啞鈴側平舉 3×12–15", "過頭繩索三頭伸展 3×10–12"] },
+      { day: "週六｜Lower（下肢＋核心）", focus: "腿部容量・抗旋核心", items: ["腿推機 4×10–12", "羅馬尼亞硬舉 3×8–12", "保加利亞分腿蹲 3×10／邊", "懸吊抬腿 3×10–15", "帕洛夫抗旋轉推 3×12／邊"] },
+      { day: "週日｜完全休息", focus: "睡眠修復・備餐", rest: true, items: ["充足睡眠並整理本週訓練重量紀錄", "規劃下週食材與便當採買"] }
+    ]
+  },
+  cut: {
+    label: "減脂取向（保肌重訓＋高效率有氧）",
+    sleep: "7.5–9 小時／晚",
+    sleepTip: "熱量赤字期間睡不足 7 小時會提高飢餓素並增加肌肉流失風險，務必優先顧好睡眠。",
+    waterPerKg: 42,
+    supp: (w) => [
+      `乳清蛋白 (Whey)：減脂期蛋白質拉高更有飽足感，缺口時補 1–2 匙分離式乳清。`,
+      `肌酸一水合物 (Creatine)：每日 3–5g，協助維持力量與瘦體重，不會導致脂肪增加。`,
+      `咖啡因（選配）：練前 ${Math.round(w * 2)}–${Math.round(w * 3.5)}mg，提升訓練精神並降低疲勞感。`,
+      `電解質／膳食纖維：赤字期配合大量蔬菜與足夠飲水（避免抽筋與便祕）。`
+    ],
+    days: [
+      { day: "週一｜全身重訓 A", focus: "胸・背・腿複合動作", items: ["槓鈴平板臥推 4×6–10", "滑輪寬握下拉 4×8–12", "腿推機 3×10–12", "啞鈴側平舉 3×12–15", "棒式 3×45 秒"] },
+      { day: "週二｜Zone 2 有氧", focus: "低衝擊燃脂", items: ["快走爬坡／飛輪／慢跑 35–45 分鐘（可對話強度）", "死蟲式 3×10／邊", "下肢滾筒放鬆 10 分鐘"] },
+      { day: "週三｜全身重訓 B", focus: "後側鏈・推拉", items: ["羅馬尼亞硬舉 (RDL) 4×8–10", "上斜啞鈴臥推 3×8–12", "坐姿划船 4×10–12", "繩索臉拉 3×12–15", "繩索三頭下壓 3×12–15"] },
+      { day: "週四｜主動恢復日", focus: "日常步數達標", rest: true, items: ["累積日常步數 8,000–10,000 步", "肩頸與髖部伸展 15 分鐘"] },
+      { day: "週五｜全身重訓 C", focus: "力量維持・核心", items: ["槓鈴背蹲舉／腿推 4×8–10", "單臂啞鈴划船 3×10–12／邊", "啞鈴坐姿肩推 3×8–12", "啞鈴交替彎舉 3×10–12", "帕洛夫抗旋轉推 3×12／邊"] },
+      { day: "週六｜間歇＋中強度有氧", focus: "提升心肺與消耗", items: ["熱身 5 分鐘＋間歇快慢跑／飛輪 15 分鐘（30 秒快／60 秒慢）", "緩和快走 15 分鐘", "懸吊抬腿 3×10–12"] },
+      { day: "週日｜完全休息", focus: "恢復・體重趨勢追蹤", rest: true, items: ["量測本週平均體重而非單日波動", "補足睡眠與水分，避免過度節食"] }
+    ]
+  },
+  cardio: {
+    label: "有氧健康取向（心肺耐力＋基礎肌力）",
+    sleep: "7–8.5 小時／晚",
+    sleepTip: "規律作息與足夠睡眠能穩定心率變異度（HRV）並降低慢性疲勞。",
+    waterPerKg: 35,
+    supp: (w) => [
+      `乳清蛋白 (Whey)：日常飲食蛋白不足時補 1 匙即可，維持肌力與代謝健康。`,
+      `電解質／運動飲料（長有氧）：連續流汗超過 60 分鐘時適度補充鈉與水分。`,
+      `魚油 (Omega-3)／綜合維他命（選配）：支持心血管健康與日常營養均衡。`,
+      `咖啡因（選配）：長跑或騎行前少量 ${Math.round(w * 1.5)}–${Math.round(w * 3)}mg 即可。`
+    ],
+    days: [
+      { day: "週一｜Zone 2 基礎有氧", focus: "建立有氧底座", items: ["慢跑／飛輪／快走爬坡 35–45 分鐘", "維持可講完整句子的微喘強度", "小腿與臀部伸展 10 分鐘"] },
+      { day: "週二｜基礎全身肌力 A", focus: "保護關節與核心", items: ["腿推機或徒手深蹲 3×10–12", "滑輪寬握下拉 3×10–12", "上斜啞鈴臥推 3×10–12", "死蟲式 3×10／邊", "棒式 3×45 秒"] },
+      { day: "週三｜輕鬆恢復走", focus: "促進血液循環", rest: true, items: ["輕鬆散步 25–30 分鐘", "全身活動度伸展 15 分鐘"] },
+      { day: "週四｜間歇心肺訓練", focus: "提升 VO2max", items: ["熱身 5 分鐘", "間歇 4–6 組（2 分鐘中高強度／2 分鐘慢走恢復）", "緩和伸展 5–10 分鐘"] },
+      { day: "週五｜基礎全身肌力 B", focus: "後側鏈・姿勢矯正", items: ["羅馬尼亞硬舉 (RDL) 3×10–12", "坐姿划船 3×10–12", "繩索臉拉 3×12–15", "啞鈴側平舉 3×12–15", "帕洛夫抗旋轉推 3×10／邊"] },
+      { day: "週六｜長距離中低強度", focus: "耐力與舒壓", items: ["戶外快走／慢跑／單車／游泳 50–60 分鐘", "運動後補充碳水與蛋白質"] },
+      { day: "週日｜完全休息", focus: "放鬆與睡眠", rest: true, items: ["維持日常輕活動與 7–8.5 小時睡眠"] }
+    ]
+  }
+};
+
+function calculatePersonalPlan() {
+  const sex = document.getElementById("planSex")?.value || "male";
+  const age = Math.max(14, Math.min(85, Number(document.getElementById("planAge")?.value) || 19));
+  const height = Math.max(130, Math.min(220, Number(document.getElementById("planHeight")?.value) || 175));
+  const weight = Math.max(35, Math.min(180, Number(document.getElementById("planWeight")?.value) || 70));
+  const activity = Number(document.getElementById("planActivity")?.value) || 1.55;
+  const goal = document.getElementById("planGoal")?.value || "bulk";
+
+  // Mifflin-St Jeor BMR
+  const bmr = Math.round(10 * weight + 6.25 * height - 5 * age + (sex === "male" ? 5 : -161));
+  const tdee = Math.round(bmr * activity);
+
+  let targetKcal = tdee;
+  let proteinPerKg = 1.8;
+  let fatRatio = 0.25;
+  if (goal === "bulk") {
+    targetKcal = tdee + 250;
+    proteinPerKg = 1.8;
+    fatRatio = 0.24;
+  } else if (goal === "cut") {
+    targetKcal = Math.max(bmr + 100, tdee - 400);
+    proteinPerKg = 2.1;
+    fatRatio = 0.26;
+  } else {
+    targetKcal = tdee;
+    proteinPerKg = 1.4;
+    fatRatio = 0.28;
+  }
+
+  const proteinG = Math.round(weight * proteinPerKg);
+  const fatG = Math.round((targetKcal * fatRatio) / 9);
+  const carbG = Math.max(60, Math.round((targetKcal - proteinG * 4 - fatG * 9) / 4));
+  const bmi = (weight / ((height / 100) ** 2)).toFixed(1);
+
+  const tpl = WEEKLY_TEMPLATES[goal];
+  const waterL = ((weight * tpl.waterPerKg) / 1000).toFixed(1);
+
+  lastCalculatedPlan = { targetKcal, proteinG, carbG, fatG, waterL, bmr, tdee, bmi, goal, weight, age, height };
+
+  const out = document.getElementById("plannerResult");
+  if (!out) return;
+  out.innerHTML = `
+    <div class="stat-grid">
+      <div class="stat-card">
+        <span class="tag">推薦每日熱量</span>
+        <div class="stat-val">${targetKcal} kcal</div>
+        <div class="stat-sub">BMR ${bmr}｜TDEE ${tdee}｜BMI ${bmi}</div>
+      </div>
+      <div class="stat-card">
+        <span class="tag">三大營養素</span>
+        <div class="stat-val" style="font-size:1.1rem;color:var(--accent-2);">P ${proteinG}g / C ${carbG}g / F ${fatG}g</div>
+        <div class="stat-sub">蛋白 ${proteinPerKg} g/kg・碳水主供訓練能量</div>
+      </div>
+      <div class="stat-card">
+        <span class="tag">建議睡眠時間</span>
+        <div class="stat-val">${tpl.sleep}</div>
+        <div class="stat-sub">${tpl.sleepTip}</div>
+      </div>
+      <div class="stat-card">
+        <span class="tag">建議飲水量</span>
+        <div class="stat-val">${waterL} L / 天</div>
+        <div class="stat-sub">訓練日流汗多可再多補 300–500 ml</div>
+      </div>
+    </div>
+
+    <div>
+      <h3 style="margin-bottom:10px;">本週推薦課表：${tpl.label}</h3>
+      <div class="week-grid">
+        ${tpl.days.map(d => `
+          <div class="day-card ${d.rest ? "rest" : ""}">
+            <span class="tag" style="font-size:0.7rem;">${d.focus}</span>
+            <h4>${d.day}</h4>
+            <ul>${d.items.map(it => `<li>${it}</li>`).join("")}</ul>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+
+    <div class="info-two-col">
+      <div class="info-box">
+        <h3>補給品攝取建議</h3>
+        <ul>${tpl.supp(weight).map(s => `<li>${s}</li>`).join("")}</ul>
+      </div>
+      <div class="info-box">
+        <h3>執行小提醒</h3>
+        <ul>
+          <li>每週觀察 <strong>2–3 天平均體重</strong>與訓練表現，再微調 ±150–200 kcal。</li>
+          <li>重訓組數以「保留 1–3 下餘力」為原則，姿勢穩定再漸進加重量。</li>
+          <li>如需搭配實際便當與點心，可直接點上方「同步熱量／蛋白到下方飲食生成器」。</li>
+        </ul>
+      </div>
+    </div>
+  `;
+}
+
+document.getElementById("plannerForm")?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  calculatePersonalPlan();
+  const t = document.getElementById("plannerToast");
+  if (t) t.textContent = "✅ 已根據你的數值更新一週課表與營養建議！";
+});
+
+document.getElementById("syncMealTargetBtn")?.addEventListener("click", () => {
+  if (!lastCalculatedPlan) calculatePersonalPlan();
+  const kEl = document.getElementById("targetKcal");
+  const pEl = document.getElementById("targetP");
+  if (kEl && pEl && lastCalculatedPlan) {
+    kEl.value = lastCalculatedPlan.targetKcal;
+    pEl.value = lastCalculatedPlan.proteinG;
+    if (typeof renderMeals === "function") renderMeals();
+    const t = document.getElementById("plannerToast");
+    if (t) t.textContent = `🔄 已同步：${lastCalculatedPlan.targetKcal} kcal / 蛋白 ${lastCalculatedPlan.proteinG}g`;
+  }
+});
+
+calculatePersonalPlan();

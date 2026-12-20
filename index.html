@@ -3,14 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FORGE FIT v2.7｜科學化健身與 AI 智慧助教</title>
-  <link rel="stylesheet" href="assets/style.css?v=2.7" />
+  <title>FORGE FIT v2.8｜科學化健身與 AI 智慧助教</title>
+  <link rel="stylesheet" href="assets/style.css?v=2.8" />
 </head>
 <body>
   <header>
     <div class="nav">
-      <div class="brand"><span class="logo">FF</span><span>FORGE FIT v2.7</span></div>
+      <div class="brand"><span class="logo">FF</span><span>FORGE FIT v2.8</span></div>
       <nav>
+        <a href="#planner">個人化規劃</a>
         <a href="#muscles">肌群資料庫</a>
         <a href="#meals">今天吃什麼</a>
         <a href="#coach">AI 教練</a>
@@ -26,13 +27,61 @@
         <h1>科學化訓練與 <span>AI 互動健身指南</span></h1>
         <p>延續 FORGE FIT 的資料與介面分離架構，整合「健身版今天吃什麼」隨機三餐生成器、語意檢索 AI 教練，以及復古電腦課「知識敵機射擊」小遊戲。</p>
         <div class="row">
-          <a class="btn btn-primary" href="#meals">🎲 生成今日三餐</a>
+          <a class="btn btn-primary" href="#planner">🧭 個人化一週課表</a>
+          <a class="btn btn-ghost" href="#meals">🎲 生成今日三餐</a>
           <a class="btn btn-ghost" href="#game">✈️ 啟動健身戰機</a>
         </div>
       </div>
       <div class="panel">
         <h3>補劑與關鍵知識速覽</h3>
         <div id="suppGrid" class="grid" style="margin-top:12px;"></div>
+      </div>
+    </section>
+
+    <section id="planner">
+      <h2>個人化一週訓練與營養規劃器</h2>
+      <p class="sub">輸入年齡、身高、體重與目標取向，一鍵產出專屬一週訓練菜單、每日熱量、三大營養素、睡眠與補給建議（並可一鍵同步到下方「今天吃什麼」目標）</p>
+      <div class="panel">
+        <form id="plannerForm" class="planner-form">
+          <div class="planner-inputs">
+            <label class="muted">性別（計算 BMR）<br/>
+              <select id="planSex" style="width:100%;">
+                <option value="male" selected>男性</option>
+                <option value="female">女性</option>
+              </select>
+            </label>
+            <label class="muted">年齡 (歲)<br/>
+              <input id="planAge" type="number" min="14" max="85" value="19" style="width:100%;" />
+            </label>
+            <label class="muted">身高 (cm)<br/>
+              <input id="planHeight" type="number" min="130" max="220" value="175" style="width:100%;" />
+            </label>
+            <label class="muted">體重 (kg)<br/>
+              <input id="planWeight" type="number" min="35" max="180" value="70" style="width:100%;" />
+            </label>
+            <label class="muted">每週活動量<br/>
+              <select id="planActivity" style="width:100%;">
+                <option value="1.375">輕度（每週 1–3 天運動）</option>
+                <option value="1.55" selected>中度（每週 3–5 天運動）</option>
+                <option value="1.725">高度（每週 6–7 天訓練）</option>
+              </select>
+            </label>
+            <label class="muted">訓練取向<br/>
+              <select id="planGoal" style="width:100%;">
+                <option value="bulk" selected>增肌取向（Lean Bulk）</option>
+                <option value="cut">減脂取向（Fat Loss）</option>
+                <option value="cardio">有氧健康取向（Cardio & Health）</option>
+              </select>
+            </label>
+          </div>
+          <div class="row" style="margin-top:14px;align-items:center;">
+            <button class="btn btn-primary" type="submit">⚡ 立即生成一週規劃</button>
+            <button class="btn btn-ghost" id="syncMealTargetBtn" type="button">🔄 同步熱量／蛋白到下方飲食生成器</button>
+            <span id="plannerToast" class="muted"></span>
+          </div>
+        </form>
+
+        <div id="plannerResult" class="planner-result"></div>
       </div>
     </section>
 
@@ -116,8 +165,8 @@
     </section>
   </main>
 
-  <footer>FORGE FIT v2.7｜一般健身與飲食學習參考，不取代醫療或個別教練評估。</footer>
-  <script src="content/data.js?v=2.7"></script>
-  <script src="assets/app.js?v=2.7"></script>
+  <footer>FORGE FIT v2.8｜一般健身與飲食學習參考，不取代醫療或個別教練評估。</footer>
+  <script src="content/data.js?v=2.8"></script>
+  <script src="assets/app.js?v=2.8"></script>
 </body>
 </html>
